@@ -584,11 +584,71 @@ FRONTEND_HTML = """
         }
 
         function downloadPNG() {
-            const canvas = document.getElementById("mainCanvas");
-            const link = document.createElement("a");
-            link.download = `perler-pattern-${Date.now()}.png`;
-            link.href = canvas.toDataURL("image/png");
-            link.click();
+            const mainCanvas = document.getElementById("mainCanvas");
+            const ctx = mainCanvas.getContext("2d");
+            
+            const legendItems = [];
+            document.querySelectorAll('.legend-item').forEach(item => {
+                const colorBox = item.querySelector('.legend-color');
+                const text = item.querySelector('.legend-text');
+                if (colorBox && text) {
+                    legendItems.push({
+                        color: colorBox.style.backgroundColor,
+                        text: text.textContent
+                    });
+                }
+            });
+
+            if (legendItems.length > 0) {
+                const legendRowHeight = 30;
+                const legendCols = Math.min(Math.ceil(Math.sqrt(legendItems.length)), 6);
+                const legendRows = Math.ceil(legendItems.length / legendCols);
+                const legendWidth = Math.min(mainCanvas.width, legendCols * 120);
+                const legendHeight = legendRows * legendRowHeight + 20;
+                
+                const exportCanvas = document.createElement('canvas');
+                exportCanvas.width = mainCanvas.width;
+                exportCanvas.height = mainCanvas.height + legendHeight;
+                
+                const exportCtx = exportCanvas.getContext('2d');
+                
+                exportCtx.fillStyle = '#ffffff';
+                exportCtx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+                
+                exportCtx.drawImage(mainCanvas, 0, 0);
+                
+                exportCtx.fillStyle = '#333333';
+                exportCtx.font = 'bold 14px Arial';
+                exportCtx.textAlign = 'left';
+                exportCtx.fillText('色号图例:', 10, mainCanvas.height + 18);
+                
+                exportCtx.font = '12px Arial';
+                legendItems.forEach((item, index) => {
+                    const col = index % legendCols;
+                    const row = Math.floor(index / legendCols);
+                    const x = 10 + col * (legendWidth / legendCols);
+                    const y = mainCanvas.height + 35 + row * legendRowHeight;
+                    
+                    exportCtx.fillStyle = item.color;
+                    exportCtx.fillRect(x, y, 20, 20);
+                    
+                    exportCtx.strokeStyle = '#333';
+                    exportCtx.strokeRect(x, y, 20, 20);
+                    
+                    exportCtx.fillStyle = '#333333';
+                    exportCtx.fillText(item.text, x + 25, y + 15);
+                });
+                
+                const link = document.createElement("a");
+                link.download = `perler-pattern-${Date.now()}.png`;
+                link.href = exportCanvas.toDataURL("image/png");
+                link.click();
+            } else {
+                const link = document.createElement("a");
+                link.download = `perler-pattern-${Date.now()}.png`;
+                link.href = mainCanvas.toDataURL("image/png");
+                link.click();
+            }
         }
 
         document.getElementById("uploadArea").addEventListener("click", () => {
