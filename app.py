@@ -16,9 +16,7 @@ from io import BytesIO
 from PIL import Image
 from fastapi import FastAPI, File, UploadFile, Form, HTTPException, Response
 from fastapi.responses import HTMLResponse
-from tencentcloud.common import credential
-from tencentcloud.common.exception.tencent_cloud_sdk_exception import TencentCloudSDKException
-from tencentcloud.aiart.v20221229 import aiart_client, models
+
 
 app = FastAPI()
 
@@ -29,39 +27,10 @@ def remove_background(image: Image.Image) -> Image.Image:
     except Exception as e:
         raise HTTPException(status_code=500, detail={"error": f"抠图失败: {str(e)}"})
 
-def cartoonize_image(image: Image.Image) -> Image.Image:
-    try:
-        secret_id = os.environ.get("TENCENT_SECRET_ID")
-        secret_key = os.environ.get("TENCENT_SECRET_KEY")
-        if not secret_id or not secret_key:
-            raise HTTPException(status_code=500, detail={"error": "未配置腾讯云密钥"})
-        
-        cred = credential.Credential(secret_id, secret_key)
-        client = aiart_client.AiartClient(cred, "ap-guangzhou")
-        
-        buffered = BytesIO()
-        image.save(buffered, format="PNG")
-        img_base64 = base64.b64encode(buffered.getvalue()).decode("utf-8")
-        
-        req = models.ImageToonifyRequest()
-        req.InputImage = img_base64
-        
-        resp = client.ImageToonify(req)
-        result_base64 = resp.ResultImage
-        
-        img_bytes = base64.b64decode(result_base64)
-        return Image.open(BytesIO(img_bytes))
-    
-    except TencentCloudSDKException as e:
-        raise HTTPException(status_code=500, detail={"error": f"卡通化服务暂时不可用: {str(e)}"})
-    except Exception as e:
-        raise HTTPException(status_code=500, detail={"error": f"卡通化失败: {str(e)}"})
-
 @app.post("/api/process")
 async def process_image(
     image: UploadFile = File(...),
-    remove_bg: bool = Form(True),
-    cartoonize: bool = Form(True)
+    remove_bg: bool = Form(True)
 ):
     try:
         img_bytes = await image.read()
@@ -69,9 +38,6 @@ async def process_image(
         
         if remove_bg:
             img = remove_background(img)
-        
-        if cartoonize:
-            img = cartoonize_image(img)
         
         buffered = BytesIO()
         img.save(buffered, format="PNG")
@@ -169,10 +135,6 @@ FRONTEND_HTML = """
                 <label class="toggle-item">
                     <input type="checkbox" id="removeBg" checked>
                     <span>抠图（移除背景）</span>
-                </label>
-                <label class="toggle-item">
-                    <input type="checkbox" id="cartoonize" checked>
-                    <span>卡通化（动漫风格）</span>
                 </label>
             </div>
         </div>
@@ -552,7 +514,6 @@ FRONTEND_HTML = """
                 const formData = new FormData();
                 formData.append("image", selectedFile);
                 formData.append("remove_bg", document.getElementById("removeBg").checked);
-                formData.append("cartoonize", document.getElementById("cartoonize").checked);
 
                 const response = await fetch("/api/process", {
                     method: "POST",
